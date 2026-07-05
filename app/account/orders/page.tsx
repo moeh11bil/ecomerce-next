@@ -1,0 +1,368 @@
+"use client"
+import { useState, useEffect } from "react"
+import Image from "next/image"
+import { Package, ChevronRight, Shield, Star, ShoppingBag, X, Upload } from "lucide-react"
+import { Button } from "@/components/ui/Button"
+import { api } from "@/lib/api"
+import { getSession } from "@/actions/session"
+import { formatCurrency } from "@/lib/utils"
+import { onWsEvent } from "@/lib/websocket"
+import { Review } from "@/lib/types"
+import toast from "react-hot-toast"
+import ConfirmModal from "@/components/admin/ConfirmModal"
+import { useCart } from "@/lib/store"
+import type { Product } from "@/lib/types"
+
+interface Order {
+  id: string; total: number; status: string; deliveryPhoto?: string; paymentMethod: string; paymentProof?: string | null; createdAt: string
+  items: Array<{ id: string; quantity: number; price: number; product: { id: string; name: string; image: string } }>
+}
+
+export default function OrdersPage() {
+  const [token, setToken] = useState<string | null>(null)
+  const [allOrders, setAllOrders] = useState<Order[]>([])
+  const [page, setPage] = useState(1)
+  const itemsPerPage = 5
+  
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [confirmCompleteOrder, setConfirmCompleteOrder] = useState<Order | null>(null)
+  const [cancelingOrder, setCancelingOrder] = useState<Order | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [reviewOrder, setReviewOrder] = useState<Order | null>(null)
+  const [reviews, setReviews] = useState<Record<string, { rating: number; comment: string }>>({})
+  const [submittingReviews, setSubmittingReviews] = useState(false)
+  const [userReviews, setUserReviews] = useState<Set<string>>(new Set())
+  const [paymentProofUpload, setPaymentProofUpload] = useState<{ orderId: string; file: File | null; uploading: boolean } | null>(null)
+  const { addItem } = useCart()
+
+  useEffect(() => {
+    getSession().then(session => { if (session) setToken(session.token) })
+  }, [])
+
+  useEffect(() => {
+    if (token) {
+        Promise.all([
+            api.orders.list(token).then(data => data.orders) as Promise<Order[]>,
+            api.reviews.list(token).catch(() => []) as Promise<Review[]>
+        ]).then(([o, r]) => { 
+            setAllOrders(o); 
+            setUserReviews(new Set(r.map((rev) => `${rev.orderId}:${rev.productId}`)));
+            setLoading(false) 
+        }).catch(() => setLoading(false))
+    }
+  }, [token])
+
+  useEffect(() => {
+    const unsub = onWsEvent("order_status", (data) => {
+      const orderId = data.orderId as string
+      if (!orderId) return
+      setAllOrders(prev => prev.map(o =>
+        o.id === orderId
+          ? { ...o, status: data.status as string, paymentProof: data.paymentProof as string | null | undefined }
+          : o
+      ))
+      toast.success(`Status pesanan #${orderId.slice(0, 8).toUpperCase()} berubah!`, { duration: 3000 })
+    })
+    return unsub
+  }, [])
+
+  const totalPages = Math.ceil(allOrders.length / itemsPerPage)
+  const paginatedOrders = allOrders.slice((page - 1) * itemsPerPage, page * itemsPerPage)
+
+  const statusBadge = (status: string) => {
+    const map: Record<string, string> = {
+      pending: "bg-yellow-100 text-yellow-700",
+      menunggu_konfirmasi: "bg-orange-100 text-orange-700",
+      diproses: "bg-blue-100 text-blue-700",
+      dikirim: "bg-indigo-100 text-indigo-700",
+      selesai: "bg-green-100 text-green-700",
+      dibatalkan: "bg-red-100 text-red-700",
+    }
+    const labels: Record<string, string> = {
+      pending: "Menunggu Pembayaran",
+      menunggu_konfirmasi: "Menunggu Konfirmasi",
+      diproses: "Diproses",
+      dikirim: "Dikirim",
+      selesai: "Selesai",
+      dibatalkan: "Dibatalkan",
+    }
+    return (
+      <span className={`text-xs px-3 py-1 rounded-full ${map[status] || "bg-gray-100 text-gray-700"}`}>
+        {labels[status] || status}
+      </span>
+    )
+  }
+
+  const paymentMethodLabel = (method: string) => {
+    const map: Record<string, string> = {
+      bank_transfer: "Transfer Bank",
+      qris: "QRIS",
+      cod: "COD",
+    }
+    return map[method] || method
+  }
+
+  const handleUploadPaymentProof = async (orderId: string) => {
+    const state = paymentProofUpload
+    if (!state?.file || !token) return
+    setPaymentProofUpload(prev => prev ? { ...prev, uploading: true } : null)
+    try {
+      const url = await api.upload(state.file, token!)
+      await api.orders.uploadPaymentProof(orderId, url, token)
+      setAllOrders(prev => prev.map(o => o.id === orderId ? { ...o, paymentProof: url, status: "menunggu_konfirmasi" } : o))
+      setPaymentProofUpload(null)
+      toast.success("Bukti bayar berhasil diupload")
+    } catch {
+      toast.error("Gagal upload bukti bayar")
+    }
+  }
+
+  const handleCompleteOrder = async () => {
+    if (!confirmCompleteOrder || !token) return
+    try {
+      await api.orders.complete(confirmCompleteOrder.id, token)
+      setAllOrders(prev => prev.map(o => o.id === confirmCompleteOrder.id ? { ...o, status: "selesai" } : o))
+      setConfirmCompleteOrder(null)
+      openReviewModalForOrder(confirmCompleteOrder)
+    } catch {
+      toast.error("Gagal menyelesaikan pesanan")
+    }
+  }
+
+  const handleCancelOrder = async () => {
+    if (!cancelingOrder || !token) return
+    try {
+      await api.orders.cancel(cancelingOrder.id, token)
+      setAllOrders(prev => prev.map(o => o.id === cancelingOrder.id ? { ...o, status: "dibatalkan" } : o))
+      setCancelingOrder(null)
+      toast.success("Pesanan berhasil dibatalkan")
+    } catch {
+      toast.error("Gagal membatalkan pesanan")
+    }
+  }
+
+  const openReviewModalForOrder = (order: Order) => {
+    const initialReviews: Record<string, { rating: number; comment: string }> = {}
+    const unreviewedItems = order.items.filter(item => !userReviews.has(`${order.id}:${item.product.id}`))
+    if (unreviewedItems.length === 0) {
+      toast("Semua produk sudah diulas")
+      return
+    }
+    unreviewedItems.forEach(item => {
+      initialReviews[item.product.id] = { rating: 5, comment: "" }
+    })
+    setReviews(initialReviews)
+    setReviewOrder(order)
+  }
+
+  const handleSubmitReview = async () => {
+    if (!reviewOrder || !token) return
+    setSubmittingReviews(true)
+    try {
+      for (const [productId, data] of Object.entries(reviews)) {
+        await api.reviews.create({ orderId: reviewOrder.id, productId, rating: data.rating, comment: data.comment || undefined }, token)
+      }
+      toast.success("Ulasan berhasil dikirim")
+      const newReviewed = new Set(userReviews)
+      Object.keys(reviews).forEach(pid => newReviewed.add(`${reviewOrder.id}:${pid}`))
+      setUserReviews(newReviewed)
+      setReviewOrder(null)
+      setReviews({})
+    } catch {
+      toast.error("Gagal mengirim ulasan")
+    } finally {
+      setSubmittingReviews(false)
+    }
+  }
+
+  const updateReview = (productId: string, field: "rating" | "comment", value: number | string) => {
+    setReviews(prev => ({ ...prev, [productId]: { ...prev[productId], [field]: value } }))
+  }
+
+  if (loading) return <div className="text-center py-12">Memuat...</div>
+
+  return (
+    <div className="animate-fade-in-up">
+      <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+        <h2 className="text-xl font-bold mb-6">Pesanan Saya</h2>
+        {allOrders.length === 0 ? (
+          <div className="text-center py-12 text-gray-400">
+            <Package className="w-12 h-12 mx-auto mb-3" />
+            <p>Belum ada pesanan</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {paginatedOrders.map((order) => (
+              <div key={order.id} className="p-4 bg-gray-50 rounded-xl">
+                <div className="flex flex-col gap-2">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-semibold">#{order.id.slice(0, 8)}</p>
+                      <p className="text-[11px] text-gray-400 mt-0.5">{paymentMethodLabel(order.paymentMethod)}</p>
+                    </div>
+                    <p className="font-bold text-blue-600">{formatCurrency(order.total)}</p>
+                  </div>
+                  
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs text-gray-500">{new Date(order.createdAt).toLocaleDateString("id-ID", { year: "numeric", month: "long", day: "numeric" })}</p>
+                    <div className="inline-block">{statusBadge(order.status)}</div>
+                  </div>
+
+                  <div className="flex justify-between items-start pt-1">
+                    <div className="flex flex-col gap-1 items-start">
+                      <button onClick={() => setSelectedOrder(order)} className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1">
+                        Lihat Detail <ChevronRight className="w-3 h-3" />
+                      </button>
+                      {order.status === "pending" && (order.paymentMethod === "bank_transfer" || order.paymentMethod === "qris") && !order.paymentProof && (
+                        <button onClick={() => setPaymentProofUpload({ orderId: order.id, file: null, uploading: false })} className="text-xs text-orange-600 hover:text-orange-700 flex items-center gap-1 font-medium">
+                          <Upload className="w-3 h-3" /> Upload Bukti Bayar
+                        </button>
+                      )}
+                      {order.status === "pending" && order.paymentProof && (
+                        <button onClick={() => setPaymentProofUpload({ orderId: order.id, file: null, uploading: false })} className="text-xs text-red-600 hover:text-red-700 flex items-center gap-1 font-medium">
+                          <Upload className="w-3 h-3" /> Upload Ulang (ditolak)
+                        </button>
+                      )}
+                      {order.status === "menunggu_konfirmasi" && (
+                        <button onClick={() => setPaymentProofUpload({ orderId: order.id, file: null, uploading: false })} className="text-xs text-orange-600 hover:text-orange-700 flex items-center gap-1 font-medium">
+                          <Upload className="w-3 h-3" /> Ganti Bukti Bayar
+                        </button>
+                      )}
+                      {order.status === "dikirim" && (
+                        <button onClick={() => setConfirmCompleteOrder(order)} className="text-xs text-green-600 hover:text-green-700 flex items-center gap-1 font-medium">
+                          <Shield className="w-3 h-3" /> Selesaikan Pengiriman
+                        </button>
+                      )}
+                      {(order.status === "pending" || order.status === "menunggu_konfirmasi") && (
+                        <button onClick={() => setCancelingOrder(order)} className="text-xs text-red-600 hover:text-red-700 flex items-center gap-1 font-medium">
+                          <X className="w-3 h-3" /> Batalkan Pesanan
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-1 items-end">
+                      {order.status === "selesai" && (
+                        <>
+                          {order.items.some(item => !userReviews.has(`${order.id}:${item.product.id}`)) && (
+                            <button onClick={() => openReviewModalForOrder(order)} className="text-xs text-yellow-600 hover:text-yellow-700 font-medium flex items-center gap-1.5">
+                              <Star className="w-3.5 h-3.5" /> Beri Ulasan
+                            </button>
+                          )}
+                          <button onClick={() => { order.items.forEach(item => addItem(item.product as Product)); toast.success("Ditambahkan ke keranjang") }} className="text-xs text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1.5">
+                            <ShoppingBag className="w-3.5 h-3.5" /> Belanja Lagi
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+            
+            {totalPages > 1 && (
+              <div className="flex justify-center items-center gap-4 mt-6">
+                <Button disabled={page === 1} onClick={() => setPage(page - 1)} variant="secondary" size="sm">Prev</Button>
+                <span className="text-sm">Page {page} of {totalPages}</span>
+                <Button disabled={page >= totalPages} onClick={() => setPage(page + 1)} variant="secondary" size="sm">Next</Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      
+      {/* Review Modal */}
+      {reviewOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 p-6 relative animate-fade-in-up max-h-[90vh] overflow-y-auto">
+            <button onClick={() => { setReviewOrder(null); setReviews({}) }} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+            <h3 className="text-lg font-bold mb-4">Beri Ulasan</h3>
+            <div className="space-y-4">
+              {reviewOrder.items.filter(item => reviews[item.product.id]).map((item) => (
+                <div key={item.id} className="p-4 bg-gray-50 rounded-xl">
+                  <p className="font-medium text-sm mb-2">{item.product.name}</p>
+                  <div className="flex gap-1 mb-2">
+                    {[1, 2, 3, 4, 5].map(star => (
+                      <button key={star} type="button" onClick={() => updateReview(item.product.id, "rating", star)}>
+                        <Star className={`w-6 h-6 ${star <= (reviews[item.product.id]?.rating || 5) ? "fill-yellow-400 text-yellow-400" : "text-gray-300"}`} />
+                      </button>
+                    ))}
+                  </div>
+                  <textarea placeholder="Ulasan (opsional)" value={reviews[item.product.id]?.comment || ""} onChange={e => updateReview(item.product.id, "comment", e.target.value)} rows={2} className="w-full px-3 py-2 border rounded-xl text-sm" />
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-3 mt-6">
+              <Button variant="outline" className="flex-1" onClick={() => { setReviewOrder(null); setReviews({}) }}>Nanti Saja</Button>
+              <Button className="flex-1" onClick={handleSubmitReview} isLoading={submittingReviews}>Kirim</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg mx-4 p-6 relative animate-fade-in-up max-h-[90vh] overflow-y-auto">
+                <button onClick={() => setSelectedOrder(null)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                    <X className="w-5 h-5" />
+                </button>
+                <h3 className="text-lg font-bold mb-4">Detail Pesanan</h3>
+                {selectedOrder.items.map(item => (
+                    <div key={item.id} className="flex gap-3 p-3 mb-2 bg-gray-50 rounded-xl">
+                        <Image src={item.product.image} alt="" width={56} height={56} unoptimized className="w-14 h-14 object-cover rounded-lg" />
+                        <div className="flex-1">
+                            <p className="font-medium text-sm">{item.product.name}</p>
+                            <p className="text-xs text-gray-500">{item.quantity} x {formatCurrency(item.price)}</p>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+      )}
+      {paymentProofUpload && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 relative animate-fade-in-up">
+            <button onClick={() => setPaymentProofUpload(null)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+            <h3 className="text-lg font-bold mb-4">Upload Bukti Bayar</h3>
+            <p className="text-sm text-gray-500 mb-4">Upload foto bukti transfer atau screenshot pembayaran QRIS.</p>
+            <input type="file" accept="image/*" onChange={e => {
+              const file = e.target.files?.[0]
+              if (file) setPaymentProofUpload(prev => prev ? { ...prev, file } : null)
+            }} className="w-full p-2 border border-gray-200 rounded-xl mb-4" />
+            {paymentProofUpload.file && (
+              <div className="mb-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={URL.createObjectURL(paymentProofUpload.file)} alt="Preview" className="w-full h-48 object-contain rounded-xl bg-gray-50" />
+              </div>
+            )}
+            <Button
+              variant="primary"
+              className="w-full"
+              disabled={!paymentProofUpload.file || paymentProofUpload.uploading}
+              isLoading={paymentProofUpload.uploading}
+              onClick={() => handleUploadPaymentProof(paymentProofUpload.orderId)}
+            >
+              Upload
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        isOpen={!!confirmCompleteOrder}
+        onClose={() => setConfirmCompleteOrder(null)}
+        onConfirm={handleCompleteOrder}
+        title="Konfirmasi Penyelesaian"
+        message="Apakah pesanan sudah diterima?"
+        confirmLabel="Ya, Selesaikan"
+      />
+      <ConfirmModal
+        isOpen={!!cancelingOrder}
+        onClose={() => setCancelingOrder(null)}
+        onConfirm={handleCancelOrder}
+        title="Batalkan Pesanan"
+        message="Apakah Anda yakin ingin membatalkan pesanan ini? Tindakan ini tidak dapat dibatalkan."
+        confirmLabel="Ya, Batalkan"
+        confirmClass="bg-red-600 hover:bg-red-700"
+      />
+    </div>
+  )
+}

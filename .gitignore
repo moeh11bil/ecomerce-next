@@ -39,3 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# backend
+backend/node_modules
+backend/.env
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# uploads
+uploads/*
+!uploads/.gitkeep
+
+# test
+test-api.sh

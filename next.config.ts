@@ -1,7 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  images: {
+    unoptimized: process.env.NODE_ENV === 'development',
+    remotePatterns: [
+      { hostname: "placehold.co" },
+      { protocol: "http", hostname: "localhost", port: "4000" },
+      { protocol: "http", hostname: "127.0.0.1", port: "4000" },
+    ],
+  },
 };
 
 export default nextConfig;

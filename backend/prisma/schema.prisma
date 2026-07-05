@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String             @id @default(uuid())
+  email        String             @unique
+  name         String
+  passwordHash String?            @map("password_hash")
+  phone        String?
+  otp          String?
+  otpExpiry    DateTime?          @map("otp_expiry")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  role         String             @default("user")
+  orders       Order[]
+  addresses    Address[]
+
+  notification NotificationSetting?
+  wishlist     WishlistItem[]
+  reviews      Review[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Address {
+  id        String @id @default(uuid())
+  userId    String @map("user_id")
+  label     String @default("Rumah")
+  name      String
+  phone     String
+  street    String
+  city      String
+  province  String
+  postalCode String @map("postal_code")
+  isPrimary Boolean @default(false) @map("is_primary")
+  user      User   @relation(fields: [userId], references: [id])
+
+  @@index([userId], map: "addresses_user_id_fkey")
+  @@map("addresses")
+}
+
+model NotificationSetting {
+  id               String @id @default(uuid())
+  userId           String @unique @map("user_id")
+  orderStatus      Boolean @default(true) @map("order_status")
+  promoDiscount    Boolean @default(true) @map("promo_discount")
+  accountUpdate    Boolean @default(true) @map("account_update")
+  emailNotification Boolean @default(true) @map("email_notification")
+  user             User   @relation(fields: [userId], references: [id])
+
+  @@map("notification_settings")
+}
+
+model WishlistItem {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  productId String   @map("product_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@unique([userId, productId], map: "wishlist_user_product_unique")
+  @@index([userId], map: "wishlist_user_id_fkey")
+  @@index([productId], map: "wishlist_product_id_fkey")
+  @@map("wishlist_items")
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  productId String   @map("product_id")
+  orderId   String   @map("order_id")
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+  order     Order    @relation(fields: [orderId], references: [id])
+
+  @@unique([userId, productId, orderId], map: "review_user_product_order_unique")
+  @@index([userId])
+  @@index([productId])
+  @@index([orderId])
+  @@map("reviews")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  relatedId String?  @map("related_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId], map: "notifications_user_id_fkey")
+  @@index([userId, isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model Settings {
+  id                String   @id @default(uuid())
+  storeName         String
+  heroImage         String
+  contactEmail      String   @default("support@myshop.id")
+  contactPhone      String   @default("+62 812 3456 7890")
+  contactAddress    String   @default("Jakarta, Indonesia")
+  socialWebsite     String   @default("")
+  socialFacebook    String   @default("")
+  socialWhatsapp    String   @default("")
+  taxEnabled        Boolean  @default(true)
+  taxRate           Int      @default(11)
+  shippingFlatRate  Int      @default(20000)
+  shippingFreeMin   Int      @default(100000)
+  bankAccounts      String   @default("[]") @db.Text
+  qrisImage         String   @default("")
+
+  @@map("settings")
+}
+
+model Promo {
+  id        String         @id @default(uuid())
+  name      String
+  code      String         @unique
+  discount  String
+  desc      String
+  isActive  Boolean        @default(true)
+  endDate   DateTime
+  products  PromoProduct[]
+
+  @@map("promos")
+}
+
+model PromoProduct {
+  id        String @id @default(uuid())
+  promoId   String @map("promo_id")
+  productId String @map("product_id")
+  promo     Promo  @relation(fields: [promoId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@unique([promoId, productId])
+  @@map("promo_products")
+}
+
+model Category {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          String      @id @default(uuid())
+  slug        String      @unique
+  name        String
+  price       Int
+  description String
+  image       String
+  categoryId  String?     @map("category_id")
+  category    Category?   @relation(fields: [categoryId], references: [id])
+  rating      Float
+  stock       Int
+  orderItems    OrderItem[]
+  wishlistItems WishlistItem[]
+  reviews       Review[]
+  promoProducts PromoProduct[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+model Order {
+  id            String      @id @default(uuid())
+  userId        String      @map("user_id")
+  subtotal      Int         @default(0)
+  total         Int
+  discount      Int         @default(0)
+  shipping      Int         @default(0)
+  tax           Int         @default(0)
+  promoCode     String?     @map("promo_code")
+  promoId       String?     @map("promo_id")
+  status        String      @default("pending")
+  deliveryPhoto String?     @map("delivery_photo")
+  paymentProof  String?     @map("payment_proof")
+  paymentMethod String      @default("bank_transfer") @map("payment_method")
+  addressName   String?     @map("address_name")
+  addressPhone  String?     @map("address_phone")
+  addressStreet String?     @map("address_street")
+  addressCity   String?     @map("address_city")
+  addressProvince String?   @map("address_province")
+  addressPostal String?     @map("address_postal")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  items         OrderItem[]
+  user          User        @relation(fields: [userId], references: [id])
+  reviews       Review[]
+
+  @@index([userId], map: "orders_user_id_fkey")
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String  @map("order_id")
+  productId String  @map("product_id")
+  quantity  Int
+  price     Int
+  order     Order   @relation(fields: [orderId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId], map: "order_items_order_id_fkey")
+  @@index([productId], map: "order_items_product_id_fkey")
+  @@map("order_items")
+}
