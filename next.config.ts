@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
       { protocol: "http", hostname: "127.0.0.1", port: "4000" },
     ],
   },
+  output: "standalone",
 };
 
 export default nextConfig;
