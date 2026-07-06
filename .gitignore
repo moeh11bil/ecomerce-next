@@ -45,6 +45,7 @@ next-env.d.ts
 backend/node_modules
 backend/.env
 !backend/.env.example
+backend/dist
 backend/uploads/*
 !backend/uploads/.gitkeep
 

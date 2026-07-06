@@ -23,7 +23,8 @@ export default function ProductModal({ isOpen, onClose, onSave, product }: Produ
       setCategories(cats)
 
       // Match categoryId with categories list
-      const categoryMatch = cats.find((cat) => cat.id === product?.categoryId)
+      const categoryId = typeof product?.category === "object" && product.category ? product.category.id : null
+      const categoryMatch = cats.find((cat) => cat.id === categoryId)
       const initial = categoryMatch ? categoryMatch.name : ""
       setSelectedCategory(initial)
       })    }
@@ -38,7 +39,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product }: Produ
     const data = Object.fromEntries(formData.entries())
 
     // Gunakan file baru jika ada, jika tidak gunakan gambar lama
-    const imageData = file && file.size > 0 ? file : product?.image
+    const imageData = file && file.size > 0 ? file : (product?.image ?? "")
     
     // Explicitly convert numeric values
     const processedData = {
@@ -49,7 +50,7 @@ export default function ProductModal({ isOpen, onClose, onSave, product }: Produ
         category: selectedCategory
     }
 
-    onSave({ ...product, ...processedData, image: imageData })
+    onSave({ ...product, ...processedData, image: imageData } as Product & { image: string | File })
     onClose()
   }
 

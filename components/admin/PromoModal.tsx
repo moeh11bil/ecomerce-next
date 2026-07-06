@@ -29,7 +29,7 @@ export default function PromoModal({ isOpen, onClose, onSave, promo }: PromoModa
         if (cancelled) return
         setProducts(data.products || [])
         if (promo?.products) {
-          setSelectedIds(new Set(promo.products.map((p) => p.product?.id || p.productId)))
+          setSelectedIds(new Set(promo.products.map((p) => p.product.id)))
         } else {
           setSelectedIds(new Set())
         }
@@ -56,10 +56,9 @@ export default function PromoModal({ isOpen, onClose, onSave, promo }: PromoModa
     if (data.discount && !data.discount.includes('%')) {
       data.discount = `${data.discount}%`
     }
-    data.isActive = formData.has('isActive')
-    data.productIds = promoType === "product" ? Array.from(selectedIds) : []
+    const promoData = { ...data, isActive: formData.has('isActive'), productIds: promoType === "product" ? Array.from(selectedIds) : [] }
 
-    onSave({ ...promo, ...data })
+    onSave({ ...promo!, ...promoData } as Promo)
     onClose()
   }
 

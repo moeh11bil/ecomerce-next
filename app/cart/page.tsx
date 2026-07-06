@@ -9,7 +9,7 @@ import { useState, useEffect, useRef } from "react"
 import { getSession } from "@/actions/session"
 import { api } from "@/lib/api"
 import toast from "react-hot-toast"
-import { WishlistItem } from "@/lib/types"
+import { WishlistItem, Product } from "@/lib/types"
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity, clearCart, total, addItem } = useCart()
@@ -119,7 +119,7 @@ export default function CartPage() {
   }
 
   const handleAddToCart = (w: WishlistItem) => {
-    addItem({ ...w.product, category: w.product.category ?? "" })
+    addItem({ ...w.product, category: w.product.category ?? "" } as Product)
     setWishlist(prev => prev.filter(item => item.id !== w.id))
   }
 
@@ -275,7 +275,7 @@ export default function CartPage() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-gray-900 line-clamp-1">{w.product.name}</p>
-                            <p className="text-sm font-semibold text-pink-600">{formatCurrency(w.product.price)}</p>
+                            <p className="text-sm font-semibold text-pink-600">{formatCurrency(w.product.price ?? 0)}</p>
                           </div>
                           <Button size="sm" onClick={() => handleAddToCart(w)} className="shrink-0">+ Keranjang</Button>
                         </div>

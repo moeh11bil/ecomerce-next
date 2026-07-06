@@ -20,7 +20,7 @@ export default function AdminProducts() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
-  const [deletingId, setDeletingId] = useState(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
@@ -61,12 +61,11 @@ export default function AdminProducts() {
   const handleSave = async (product: Product & { image: string | File }) => {
     if (!token) return
     try {
-      let imageUrl = product.image;
+      let imageUrl = product.image as string;
 
-      // Jika image adalah objek File (dari input file)
-      if (product.image instanceof File) {
+      if (product.image && typeof product.image !== "string") {
         const formData = new FormData();
-        formData.append("image", product.image);
+        formData.append("image", product.image as File);
         
         const res = await fetch(`${API_URL}/upload`, {
           method: "POST",
@@ -78,11 +77,14 @@ export default function AdminProducts() {
         imageUrl = `${API_URL.replace('/api', '')}${data.url}`;
       }
       
+      const categoryName = typeof product.category === "string" ? product.category : product.category?.name || ""
+      const payload = { ...product, image: imageUrl, category: categoryName }
+      
       if (product.id) {
-        await api.products.update(product.id, { ...product, image: imageUrl }, token)
+        await api.products.update(product.id, payload, token)
         toast.success("Produk berhasil diperbarui")
       } else {
-        await api.products.create({ ...product, image: imageUrl }, token)
+        await api.products.create(payload, token)
         toast.success("Produk berhasil ditambahkan")
       }
 

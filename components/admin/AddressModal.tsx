@@ -56,9 +56,10 @@ export const AddressModal = ({ isOpen, onClose, onAdd, onEdit, token, profile, i
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!token) return
     setLoading(true)
     try {
-      if (isEdit) {
+      if (isEdit && initialData) {
         const updated = await api.account.addresses.update(initialData.id, data, token)
         onEdit(updated)
         toast.success("Alamat berhasil diubah")

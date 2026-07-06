@@ -31,7 +31,7 @@ export interface OrderItem {
   id: string
   quantity: number
   price: number
-  product: Product
+  product: Partial<Product> & { id: string; name: string }
 }
 
 export interface Order {
@@ -40,12 +40,18 @@ export interface Order {
   status: string
   paymentMethod: string
   paymentProof?: string | null
-  deliveryPhoto?: string
+  deliveryPhoto?: string | null
   promoCode?: string | null
   discount?: number
   createdAt: string
-  user: { id: string; name: string; email: string }
+  user?: { id: string; name: string; email: string }
   items: OrderItem[]
+  addressName?: string | null
+  addressPhone?: string | null
+  addressStreet?: string | null
+  addressCity?: string | null
+  addressProvince?: string | null
+  addressPostal?: string | null
 }
 
 export interface Promo {
@@ -56,7 +62,7 @@ export interface Promo {
   desc: string
   isActive: boolean
   endDate: string
-  products: Array<{ product: Product }>
+  products: Array<{ product: Partial<Product> & { id: string; name: string } }>
   productIds?: string[]
 }
 
@@ -116,7 +122,8 @@ export interface Review {
 export interface WishlistItem {
   id: string
   productId: string
-  product: Product
+  createdAt: string
+  product: Partial<Product> & { id: string; name: string }
 }
 
 export interface DashboardData {

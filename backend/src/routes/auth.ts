@@ -73,7 +73,7 @@ router.get(
     passport.authenticate("google", { session: false, failureRedirect: "/login" })(req, res, next)
   },
   (req, res) => {
-    const user = req.user as { id: string; email: string; role: string }
+    const user = req.user as unknown as { id: string; email: string; role: string }
     const token = signToken({ userId: user.id, email: user.email, role: user.role })
     res.redirect(`${process.env.FRONTEND_URL || "http://localhost:3000"}/auth/callback?token=${token}`)
   }

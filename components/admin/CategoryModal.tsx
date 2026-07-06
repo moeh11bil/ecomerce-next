@@ -16,7 +16,7 @@ export default function CategoryModal({ isOpen, onClose, onSave, category }: Cat
     e.preventDefault()
     const formData = new FormData(e.target as HTMLFormElement)
     const name = formData.get("name") as string
-    onSave({ ...category, name })
+    onSave({ id: "", ...category, name })
     onClose()
   }
 

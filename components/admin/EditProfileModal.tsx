@@ -27,7 +27,7 @@ export const EditProfileModal = ({ isOpen, onClose, profile, token, onUpdate }: 
   useEffect(() => {
     if (profile && profile !== prevProfile.current) {
       prevProfile.current = profile
-      setData({ name: profile.name, phone: profile.phone })
+      setData({ name: profile.name, phone: profile.phone ?? "" })
     }
   }, [profile])
 
@@ -35,10 +35,11 @@ export const EditProfileModal = ({ isOpen, onClose, profile, token, onUpdate }: 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!token) return
     setLoading(true)
     try {
       const updated = await api.account.profile.update(data, token)
-      onUpdate(updated)
+      onUpdate({ ...profile!, ...updated } as Profile)
       onClose()
       toast.success("Profil berhasil diubah")
     } catch { toast.error("Gagal mengubah profil") }

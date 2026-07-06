@@ -41,7 +41,7 @@ export default function ProductsPage() {
   }, [page, selectedCategory, searchTerm, limit])
 
   useEffect(() => {
-    api.categories.list(1, 100).then(data => setCategories([{ name: "Semua" }, ...data.categories]))
+    api.categories.list(1, 100).then(data => setCategories([{ id: "", name: "Semua" }, ...data.categories]))
   }, [])
 
   return (

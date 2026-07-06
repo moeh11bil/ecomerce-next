@@ -16,7 +16,7 @@ export default function AdminPromo() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingPromo, setEditingPromo] = useState<Promo | null>(null)
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
-  const [deletingId, setDeletingId] = useState(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {

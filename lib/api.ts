@@ -89,7 +89,7 @@ export const api = {
   },
   customers: {
     list: (page: number = 1, limit: number = 10, search: string = "", token?: string) => 
-      request<{ users: Array<{ id: string; name: string; email: string; totalOrders: number }>; total: number; page: number; limit: number }>(`/customers?page=${page}&limit=${limit}&search=${search}`, { token }),
+      request<{ users: Array<{ id: string; name: string; email: string; role: string; createdAt: string; totalOrders: number }>; total: number; page: number; limit: number }>(`/customers?page=${page}&limit=${limit}&search=${search}`, { token }),
     delete: (id: string, token?: string) => request<{ message: string }>(`/customers/${id}`, { method: "DELETE", token }),
   },
   settings: {
@@ -192,7 +192,7 @@ export const api = {
       list: (token: string) =>
         request<Array<{ id: string; productId: string; createdAt: string; product: { id: string; slug: string; name: string; price: number; image: string; rating: number } }>>("/account/wishlist", { token }),
       add: (productId: string, token: string) =>
-        request("/account/wishlist", { method: "POST", body: { productId }, token }),
+        request<{ id: string; productId: string; createdAt: string; product: { id: string; slug: string; name: string; price: number; image: string; rating: number } }>("/account/wishlist", { method: "POST", body: { productId }, token }),
       remove: (id: string, token: string) =>
         request(`/account/wishlist/${id}`, { method: "DELETE", token }),
     },
@@ -202,7 +202,7 @@ export const api = {
       update: (data: { orderStatus?: boolean; promoDiscount?: boolean; accountUpdate?: boolean; emailNotification?: boolean }, token: string) =>
         request<{ id: string; orderStatus: boolean; promoDiscount: boolean; accountUpdate: boolean; emailNotification: boolean }>("/account/notifications", { method: "PUT", body: data, token }),
       history: (token: string) =>
-        request<Array<{ id: string; type: string; title: string; message: string; isRead: boolean; createdAt: string }>>("/account/notifications/history", { token }),
+        request<Array<{ id: string; type: string; title: string; message: string; isRead: boolean; relatedId: string | null; createdAt: string }>>("/account/notifications/history", { token }),
       unreadCount: (token: string) =>
         request<{ count: number }>("/account/notifications/unread-count", { token }),
       markRead: (id: string, token: string) =>

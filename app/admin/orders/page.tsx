@@ -208,7 +208,7 @@ export default function AdminOrders() {
                 orders.map((o) => (
                   <tr key={o.id} className="hover:bg-gray-50 transition">
                     <td className="px-6 py-4 text-sm font-medium text-gray-900">#{o.id.slice(0, 8)}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900">{o.user.name}</td>
+                    <td className="px-6 py-4 text-sm text-gray-900">{o.user?.name}</td>
                     <td className="px-6 py-4 text-xs text-gray-500 max-w-[140px]">
                       {o.addressName && (
                         <div>

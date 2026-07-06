@@ -23,6 +23,7 @@ export const ChangePasswordModal = ({ isOpen, onClose, token }: ChangePasswordMo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!token) return
     setLoading(true)
     try {
       await api.account.password(data, token)

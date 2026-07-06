@@ -134,12 +134,10 @@ export default function TrackOrderPage() {
               {order.items.map((item) => (
                 <div key={item.id} className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-lg bg-gray-100 overflow-hidden relative flex-shrink-0">
-                    <Image src={item.product.image} alt={item.product.name} fill className="object-cover" />
+                    <Image src={item.product.image || "https://placehold.co/100"} alt={item.product.name} fill className="object-cover" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <Link href={`/products/${item.product.slug}`} className="text-sm font-medium text-gray-900 hover:text-blue-600 line-clamp-1">
-                      {item.product.name}
-                    </Link>
+                    <p className="text-sm font-medium text-gray-900 line-clamp-1">{item.product.name}</p>
                     <p className="text-xs text-gray-500">{item.quantity} x {formatCurrency(item.price)}</p>
                   </div>
                   <p className="text-sm font-semibold">{formatCurrency(item.price * item.quantity)}</p>
@@ -154,10 +152,10 @@ export default function TrackOrderPage() {
                 <span>Subtotal</span>
                 <span>{formatCurrency(order.items.reduce((s, i) => s + i.price * i.quantity, 0))}</span>
               </div>
-              {order.discount > 0 && (
+              {(order.discount ?? 0) > 0 && (
                 <div className="flex justify-between text-green-600">
                   <span>Diskon</span>
-                  <span>-{formatCurrency(order.discount)}</span>
+                  <span>-{formatCurrency(order.discount ?? 0)}</span>
                 </div>
               )}
               <div className="flex justify-between font-semibold text-base pt-1 border-t mt-1">
