@@ -134,6 +134,7 @@ export default function CartPage() {
         await api.account.wishlist.remove(existingId, token)
         setWishlist(prev => prev.filter(w => w.id !== existingId))
         toast.success(`${productName} dihapus dari wishlist`)
+        window.dispatchEvent(new Event("wishlistChanged"))
       } catch { toast.error("Gagal menghapus dari wishlist") }
     } else {
       try {
@@ -141,6 +142,7 @@ export default function CartPage() {
         setWishlist(prev => [...prev, w])
         removeItem(productId)
         toast.success(`${productName} dipindahkan ke wishlist`)
+        window.dispatchEvent(new Event("wishlistChanged"))
       } catch { toast.error("Gagal menambahkan ke wishlist") }
     }
   }

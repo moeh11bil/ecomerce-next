@@ -116,7 +116,7 @@ export default function AdminOrders() {
     }
   }
 
-  const statusOptions = [
+  const allStatusOptions = [
     { value: "pending", label: "Menunggu Pembayaran" },
     { value: "menunggu_konfirmasi", label: "Menunggu Konfirmasi" },
     { value: "diproses", label: "Diproses" },
@@ -124,6 +124,17 @@ export default function AdminOrders() {
     { value: "selesai", label: "Selesai" },
     { value: "dibatalkan", label: "Dibatalkan" },
   ]
+
+  const allowedTransitions: Record<string, string[]> = {
+    pending: ["menunggu_konfirmasi", "dibatalkan"],
+    menunggu_konfirmasi: ["diproses", "pending", "dibatalkan"],
+    diproses: ["dikirim", "dibatalkan"],
+    dikirim: ["selesai", "dibatalkan"],
+    selesai: [],
+    dibatalkan: [],
+  }
+
+  const getStatusOptions = (currentStatus: string) => allStatusOptions.filter(o => allowedTransitions[currentStatus]?.includes(o.value))
 
   const statusStyles: Record<string, string> = {
     pending: "bg-yellow-100 text-yellow-700 border-yellow-200",
@@ -160,7 +171,7 @@ export default function AdminOrders() {
           className="p-2 border border-gray-200 rounded-xl text-sm"
         >
           <option value="">Semua Status</option>
-          {statusOptions.map(opt => (
+          {allStatusOptions.map(opt => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
         </select>
@@ -240,12 +251,13 @@ export default function AdminOrders() {
                       <select
                         value={o.status}
                         onChange={(e) => handleStatusChange(o.id, e.target.value)}
-                        disabled={updatingId === o.id}
+                        disabled={updatingId === o.id || getStatusOptions(o.status).length === 0}
                         className={`text-xs font-medium rounded-full px-2 py-1 border outline-none cursor-pointer ${
                           statusStyles[o.status] || "bg-gray-100 text-gray-700 border-gray-200"
                         }`}
                       >
-                        {statusOptions.map(opt => (
+                        <option value={o.status}>{allStatusOptions.find(s => s.value === o.status)?.label || o.status}</option>
+                        {getStatusOptions(o.status).map(opt => (
                           <option key={opt.value} value={opt.value}>{opt.label}</option>
                         ))}
                       </select>

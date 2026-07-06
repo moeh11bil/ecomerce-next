@@ -56,9 +56,9 @@ export default function NotificationsPage() {
     if (!token) return
     try {
       await api.account.notifications.markRead(id, token)
+      setHistory(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n))
+      window.dispatchEvent(new Event("notificationsChanged"))
       toast.success("Notifikasi ditandai dibaca")
-      fetchData()
-      window.location.reload()
     } catch {
       toast.error("Gagal menandai notifikasi")
     }

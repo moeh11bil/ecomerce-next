@@ -112,7 +112,7 @@ export default function TrackOrderPage() {
                   <div key={step.key} className="flex-1 flex flex-col items-center">
                     <div className="flex items-center w-full">
                       <div className={`h-0.5 flex-1 ${i > 0 ? (i <= currentIdx ? "bg-blue-600" : "bg-gray-200") : "invisible"}`} />
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mx-1 ${
                         i <= currentIdx ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-400"
                       }`}>
                         <step.icon className="w-4 h-4" />

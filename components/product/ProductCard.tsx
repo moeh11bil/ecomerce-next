@@ -87,11 +87,13 @@ export default function ProductCard({ product }: { product: Product }) {
         setInWishlist(false)
         setWishlistItemId(null)
         toast.success("Dihapus dari wishlist")
+        window.dispatchEvent(new Event("wishlistChanged"))
       } else {
         const item = await api.account.wishlist.add(product.id, token) as { id: string }
         setInWishlist(true)
         setWishlistItemId(item.id)
         toast.success("Ditambahkan ke wishlist")
+        window.dispatchEvent(new Event("wishlistChanged"))
       }
     } catch {
       toast.error("Gagal memperbarui wishlist")

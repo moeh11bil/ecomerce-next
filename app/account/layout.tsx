@@ -38,12 +38,19 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
         if (!token) return
         api.account.wishlist.list(token).then(w => setWishlistCount(Array.isArray(w) ? w.length : 0)).catch(() => {})
         api.account.notifications.unreadCount(token).then(data => setNotifCount(data.count)).catch(() => {})
+        api.orders.list(token).then(data => {
+            const orders = data.orders
+            const active = Array.isArray(orders) ? orders.filter(o => o.status !== "selesai" && o.status !== "dibatalkan").length : 0
+            setActiveOrdersCount(active)
+        }).catch(() => {})
     }
 
     if (token) {
         refreshCounts()
         window.addEventListener('wishlistChanged', refreshCounts)
-        return () => window.removeEventListener('wishlistChanged', refreshCounts)
+        window.addEventListener('notificationsChanged', refreshCounts)
+        window.addEventListener('ordersChanged', refreshCounts)
+        return () => { window.removeEventListener('wishlistChanged', refreshCounts); window.removeEventListener('notificationsChanged', refreshCounts); window.removeEventListener('ordersChanged', refreshCounts) }
     }
   }, [token])
 
